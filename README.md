@@ -54,7 +54,7 @@ AERS turns that moment into **one tap**:
 4. 🧠 An ML model estimates the severity so responders know what to expect
 5. 🖥️ An admin sees it live and sends an ambulance
 
-> 🎓 College major project by **Saniya Pathan** and **Adnan**.
+> 🎓 College major project by **Saniya Pathan**.
 
 <br>
 
@@ -329,8 +329,6 @@ accident-emergency-response-system/
 
 [![GitHub](https://img.shields.io/badge/GitHub-codecraft2026503-181717?style=for-the-badge&logo=github)](https://github.com/codecraft2026503)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-saniya--pathan-0A66C2?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/saniya-pathan)
-
-with **Adnan** · [@AddyKhan257](https://github.com/AddyKhan257)
 
 <br>
 
