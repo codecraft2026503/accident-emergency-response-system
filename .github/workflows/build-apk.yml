@@ -1,0 +1,148 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label (example v1.0)"
+        required: true
+        default: "v1.0"
+      connection:
+        description: "How will the phone reach the backend?"
+        type: choice
+        options:
+          - usb
+          - wifi
+        default: usb
+      api_url:
+        description: "Only for Wi-Fi: laptop address (example http://192.168.1.10:5000)"
+        required: false
+        default: "http://192.168.1.10:5000"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile/aers_app
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Choose backend address
+        env:
+          CONNECTION: ${{ inputs.connection }}
+          WIFI_URL: ${{ inputs.api_url }}
+        run: |
+          if [ "$CONNECTION" = "usb" ]; then
+            API_URL="http://localhost:5000"
+            LABEL="USB cable"
+          else
+            API_URL="$WIFI_URL"
+            LABEL="Wi-Fi"
+          fi
+          echo "API_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "LABEL=$LABEL" >> "$GITHUB_ENV"
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=API_URL=$API_URL
+
+      - name: Package APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk aers-app.apk
+          echo "SIZE=$(du -h aers-app.apk | cut -f1)" >> "$GITHUB_ENV"
+          echo "SHA=$(sha256sum aers-app.apk | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "BUILT=$(date -u +'%d %b %Y, %H:%M UTC')" >> "$GITHUB_ENV"
+          echo "COMMIT=$(echo $GITHUB_SHA | cut -c1-7)" >> "$GITHUB_ENV"
+
+      - name: Write release notes
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          cat > release-notes.md << 'EOF'
+          # 🚑 AERS @@VERSION@@
+
+          Accident Emergency Response System for Android. One tap SOS, AI severity prediction and live admin monitoring.
+
+          | | |
+          |---|---|
+          | 🔌 **Connection** | @@LABEL@@ |
+          | 🌐 **Backend address** | `API_URL = @@API_URL@@` |
+          | 📦 **File** | `aers-app.apk` (@@SIZE@@) |
+          | 📱 **Needs** | Android 8 or newer |
+          | 🕒 **Built** | @@BUILT@@ |
+          | 🔖 **Commit** | `@@COMMIT@@` |
+
+          ## 📥 Install
+
+          1. Download **aers-app.apk** from the Assets section below.
+          2. Open it on your phone and allow **Install unknown apps** for your browser when asked.
+          3. Start the backend on the laptop (`docker compose up -d`) before opening the app.
+
+          ## 🔌 Connect to the backend
+
+          **If this is the USB build**
+
+          1. Turn on USB debugging on the phone and plug it in.
+          2. Run `adb reverse tcp:5000 tcp:5000` on the laptop.
+          3. Open the app and log in. Run the adb line again every time you replug the cable.
+
+          **If this is the Wi-Fi build**
+
+          1. Phone and laptop must be on the same Wi-Fi.
+          2. Open `@@API_URL@@/api/health` in the phone browser. You should see `{"status":"ok"}`.
+          3. Only then open the app. If the laptop IP changes, build a new APK with the new IP.
+
+          ## ✨ What is inside
+
+          - 🆘 One-tap SOS and 🎙️ Voice SOS (English, Hindi, Marathi)
+          - 💥 Auto SOS on sudden impact with an "Are you OK?" countdown
+          - 🧠 AI severity prediction with a confidence score
+          - 🏥 Nearest hospitals and police stations with distance
+          - 👨‍👩‍👧 Emergency contact notifications
+          - 🚑 Ambulance tracking, 🩸 blood donors, history and profile
+
+          ## ⚠️ Good to know
+
+          - The backend address is **built into this APK**. It only works with the address shown above.
+          - Hospitals, police, ambulances and donors are test data. Ambulance movement is simulated.
+          - No real SMS, call or push notification is sent yet.
+          - The app uses plain `http`, which is fine on a local network.
+
+          ## 🔐 Verify your download
+
+          SHA-256 of `aers-app.apk`:
+
+          ```
+          @@SHA@@
+          ```
+          EOF
+          sed -i 's/^          //' release-notes.md
+          sed -i "s|@@VERSION@@|$VERSION|g; s|@@LABEL@@|$LABEL|g; s|@@API_URL@@|$API_URL|g; s|@@SIZE@@|$SIZE|g; s|@@BUILT@@|$BUILT|g; s|@@COMMIT@@|$COMMIT|g; s|@@SHA@@|$SHA|g" release-notes.md
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.version }}-${{ inputs.connection }}
+          name: AERS app ${{ inputs.version }} (${{ inputs.connection }})
+          body_path: mobile/aers_app/release-notes.md
+          make_latest: true
+          files: mobile/aers_app/aers-app.apk
