@@ -332,6 +332,5 @@ accident-emergency-response-system/
 
 <br>
 
-⭐ **Star this repo if it helped you!** ⭐
 
 </div>
